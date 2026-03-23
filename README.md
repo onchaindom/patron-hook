@@ -1,182 +1,132 @@
-# Uniswap v4 Hook Template [forked to use node packages]
+# Patron Hook
 
-**A template for writing Uniswap v4 Hooks 🦄**
+Patron Hook is a Uniswap V4 hook that turns liquidity into a funding mechanism. When you provide liquidity to a Patron pool, the trading fees your capital generates go to a beneficiary — an artist, an open-source project, a cause — instead of to you. You keep your principal. You give up the fees. That's the patronage.
 
-(now with node packages!)
+## Who is this for?
 
-## Why?
+**Patrons** — you want to support someone with more than a one-time donation. By providing liquidity to a Patron pool, your capital continuously generates fees for the beneficiary. You can withdraw anytime — you just won't earn trading fees while your capital is in the pool.
 
-This package is a fork of https://github.com/uniswapfoundation/v4-template and follows the zora standard of managing package dependencies in solidity repos with `pnpm` rather than git submodules.
-This gives _much_ faster installation, CI speed, and ease of use when choosing deployment targets.
+**Beneficiaries** — creators, developers, organizations — you receive ongoing funding without having to ask for it. Someone sets up a Patron pool with your wallet address, and as long as there's liquidity and trading activity, fees flow to you. You don't need to do anything.
 
-### Get Started
+**Traders** — you don't notice anything different. If a Patron pool has competitive liquidity and pricing, Uniswap may route your trade through it automatically. You pay the same fee you'd pay on any other pool.
 
-This template provides a starting point for writing Uniswap v4 Hooks, including a simple example and preconfigured test environment. Start by creating a new repository using the "Use this template" button at the top right of this page. Alternatively you can also click this link:
+## How it works
 
-[![Use this Template](https://img.shields.io/badge/Use%20this%20Template-101010?style=for-the-badge&logo=github)](https://github.com/iainnash/v4-hook-template/generate)
+1. A patron **creates a Patron pool** by choosing a token pair, a fee rate, and the beneficiary's wallet address.
+2. The pool goes live on Uniswap V4. The patron (and anyone else) **adds liquidity** to it.
+3. When traders swap through the pool, the hook **redirects the trading fee** to the beneficiary instead of the LPs.
+4. Fees accumulate in the hook contract. **Anyone can trigger a claim** to send them to the beneficiary — no admin, no keeper, no permission needed.
+5. Beneficiaries can optionally **donate tokens back** to their patrons as a thank-you, using the built-in donate-to-patrons feature.
 
-1. The example hook [CounterHook.sol](src/Counter.sol) demonstrates the `beforeSwap()` and `afterSwap()` hooks
-2. The test template [CounterHookTest.t.sol](test/CounterHookTest.t.sol) preconfigures the v4 pool manager, test tokens, and test liquidity.
+## Two ways to use it
 
-<details>
-<summary>Updating to v4-template:latest</summary>
+### With the Patron frontend (full experience)
 
-This template is actively maintained -- you can update the v4 dependencies, scripts, and helpers:
+The intended way to use Patron Hook is through a dedicated frontend built on the Uniswap Foundation's [scaffold-hook](https://github.com/uniswapfoundation/scaffold-hook) template. This gives you:
+
+- **One-click pool creation** — pick tokens, set a fee rate, enter a beneficiary address. The frontend handles the pool registration and creation in a single transaction.
+- **Patron impact tracking** — when you add liquidity through the frontend, it records your address on-chain so the contract can track how much fee revenue your capital has generated. This creates a provable, real-time record of your patronage.
+- **Fee claiming and donations** — trigger fee withdrawals or donate tokens to patrons, all from the same interface.
+
+### With the Uniswap UI (basic)
+
+If a Patron pool already exists, anyone can add liquidity to it directly from [app.uniswap.org](https://app.uniswap.org):
+
+1. Go to the Uniswap V4 liquidity page
+2. Select the token pair
+3. Paste the hook contract address (or use a shared link)
+4. Select "Dynamic fee tier"
+5. Add liquidity
+
+Your fees will go to the beneficiary just like any other patron. The only limitation is that the Uniswap UI doesn't pass the data needed for on-chain impact tracking — so your patronage contribution won't be recorded in the contract. (It's still visible through event logs and can be calculated offchain.)
+
+**Creating a new pool** from the Uniswap UI is possible but requires a separate contract call to register the beneficiary and fee rate first. The Patron frontend handles this automatically.
+
+## Patron impact
+
+Patron impact can be tracked two ways:
+
+**On-chain (via the frontend):** When you add or remove liquidity through the Patron frontend, the contract records your contribution using a Synthetix-style staking rewards accumulator. You can query your impact at any time — how much fee revenue your capital has helped generate, broken down by token. External systems can read this for leaderboards, token-gating, airdrops, or other recognition.
+
+**Offchain (for everyone):** The contract emits events on every fee collection (`PatronFeesCollected`) and the Uniswap PositionManager emits events on every liquidity change. An indexer, subgraph, or Dune dashboard can correlate these to calculate any patron's impact — regardless of which frontend they used.
+
+## What patrons should know
+
+- **You will not earn trading fees.** That's the whole point. Your fees go to the beneficiary. This is a funding mechanism, not a yield strategy.
+- **Your principal is yours.** You can withdraw your liquidity at any time. As with any Uniswap LP position, you're exposed to impermanent loss on the token pair.
+- **Each pool has one beneficiary and one fee rate, set permanently.** Once a pool is created, these can't be changed. If you want a different fee rate for the same beneficiary on a different token pair, create a new pool.
+- **More liquidity means more trades means more fees.** The pool needs to be competitive for Uniswap's router to send trades through it.
+
+## What beneficiaries should know
+
+- **You don't need to do anything.** Someone else sets up the pool with your wallet address. Fees accumulate automatically.
+- **Your address is permanent.** Once a pool is registered with your address, it can't be changed. Make sure the patron uses a wallet you control long-term.
+- **Fees accumulate in the traded tokens.** If the pool is USDC/ETH, you'll receive fees in USDC and/or ETH depending on trade direction.
+- **Anyone can trigger fee claims.** You don't need to claim yourself — any wallet can call the claim function to send accumulated fees to you.
+- **You can give back.** The donate-to-patrons feature lets you send tokens to your current in-range LPs as a thank-you or reward.
+
+## Developer setup
+
+Built with Solidity 0.8.30, Foundry, and Uniswap V4.
 
 ```bash
-git remote add template https://github.com/uniswapfoundation/v4-template
-git fetch template
-git merge template/main <BRANCH> --allow-unrelated-histories
+# Install dependencies
+npm install
+
+# Build
+forge build
+
+# Run tests
+forge test -vvv
 ```
 
-</details>
-
-### Requirements
-
-This template is designed to work with Foundry (stable) and pnpm. If you are using Foundry Nightly, you may encounter compatibility issues. You can update your Foundry installation to the latest stable version by running:
+### Project structure
 
 ```
-foundryup
+src/
+  PatronHook.sol              # The hook contract
+
+test/
+  PatronHookTest.t.sol        # Test suite (12 tests)
+
+script/
+  00_DeployHook.s.sol         # Deploy with CREATE2 salt mining
+  01_CreatePoolAndAddLiquidity.s.sol  # Register + create pool + add liquidity
+  02_AddLiquidity.s.sol       # Add liquidity to existing pool
+  03_Swap.s.sol               # Execute a swap
+  04_ClaimFees.s.sol          # Claim accumulated fees
 ```
 
-To set up the project, run the following commands in your terminal to install dependencies and run the tests:
-
-```
-forge install
-forge test
-```
-
-### Local Development
-
-Other than writing unit tests (recommended!), you can only deploy & test hooks on [anvil](https://book.getfoundry.sh/anvil/) locally. Scripts are available in the `script/` directory, which can be used to deploy hooks, create pools, provide liquidity and swap tokens. The scripts support both local `anvil` environment as well as running them directly on a production network.
-
-### Executing locally with using **Anvil**:
-
-1. Start Anvil (or fork a specific chain using anvil):
+### Local deployment
 
 ```bash
+# Start local chain
 anvil
-```
 
-or
-
-```bash
-anvil --fork-url <YOUR_RPC_URL>
-```
-
-2. Execute scripts:
-
-```bash
+# Deploy hook
 forge script script/00_DeployHook.s.sol \
     --rpc-url http://localhost:8545 \
-    --private-key <PRIVATE_KEY> \
+    --private-key <KEY> \
+    --broadcast
+
+# Create pool and add liquidity
+BENEFICIARY_ADDRESS=0x... forge script script/01_CreatePoolAndAddLiquidity.s.sol \
+    --rpc-url http://localhost:8545 \
+    --private-key <KEY> \
     --broadcast
 ```
 
-### Using **RPC URLs** (actual transactions):
+### Building a frontend
 
-:::info
-It is best to not store your private key even in .env or enter it directly in the command line. Instead use the `--account` flag to select your private key from your keystore.
-:::
+The recommended starting point for a Patron frontend is the Uniswap Foundation's [scaffold-hook](https://github.com/uniswapfoundation/scaffold-hook). It provides:
 
-### Follow these steps if you have not stored your private key in the keystore:
+- Next.js app with wallet connection (wagmi)
+- Pool creation, liquidity, and swap UI with hookData input fields
+- Auto-generated contract interaction from ABIs
+- Local development against Anvil with predeployed V4 contracts
 
-<details>
+The main customization needed is a pool creation flow that bundles `registerPool` + pool initialization into one user action, and encoding the patron's address into hookData when adding liquidity.
 
-1. Add your private key to the keystore:
+## License
 
-```bash
-cast wallet import <SET_A_NAME_FOR_KEY> --interactive
-```
-
-2. You will prompted to enter your private key and set a password, fill and press enter:
-
-```
-Enter private key: <YOUR_PRIVATE_KEY>
-Enter keystore password: <SET_NEW_PASSWORD>
-```
-
-You should see this:
-
-```
-`<YOUR_WALLET_PRIVATE_KEY_NAME>` keystore was saved successfully. Address: <YOUR_WALLET_ADDRESS>
-```
-
-::: warning
-Use `history -c` to clear your command history.
-:::
-
-</details>
-
-1. Execute scripts:
-
-```bash
-forge script script/00_DeployHook.s.sol \
-    --rpc-url <YOUR_RPC_URL> \
-    --account <YOUR_WALLET_PRIVATE_KEY_NAME> \
-    --sender <YOUR_WALLET_ADDRESS> \
-    --broadcast
-```
-
-You will prompted to enter your wallet password, fill and press enter:
-
-```
-Enter keystore password: <YOUR_PASSWORD>
-```
-
-### Key Modifications to note:
-
-1. Update the `token0` and `token1` addresses in the `BaseScript.sol` file to match the tokens you want to use in the network of your choice for sepolia and mainnet deployments.
-2. Update the `token0Amount` and `token1Amount` in the `CreatePoolAndAddLiquidity.s.sol` file to match the amount of tokens you want to provide liquidity with.
-3. Update the `token0Amount` and `token1Amount` in the `AddLiquidity.s.sol` file to match the amount of tokens you want to provide liquidity with.
-4. Update the `amountIn` and `amountOutMin` in the `Swap.s.sol` file to match the amount of tokens you want to swap.
-
-### Verifying the hook contract
-
-```bash
-forge verify-contract \
-  --rpc-url <URL> \
-  --chain <CHAIN_NAME_OR_ID> \
-  # Generally etherscan
-  --verifier <Verification_Provider> \
-  # Use --etherscan-api-key <ETHERSCAN_API_KEY> if you are using etherscan
-  --verifier-api-key <Verification_Provider_API_KEY> \
-  --constructor-args <ABI_ENCODED_ARGS> \
-  --num-of-optimizations <OPTIMIZER_RUNS> \
-  <Contract_Address> \
-  <path/to/Contract.sol:ContractName>
-  --watch
-```
-
-### Troubleshooting
-
-<details>
-
-#### Anvil fork test failures
-
-Some versions of Foundry may limit contract code size to ~25kb, which could prevent local tests to fail. You can resolve this by setting the `code-size-limit` flag
-
-```
-anvil --code-size-limit 40000
-```
-
-#### Hook deployment failures
-
-Hook deployment failures are caused by incorrect flags or incorrect salt mining
-
-1. Verify the flags are in agreement:
-   - `getHookCalls()` returns the correct flags
-   - `flags` provided to `HookMiner.find(...)`
-2. Verify salt mining is correct:
-   - In **forge test**: the _deployer_ for: `new Hook{salt: salt}(...)` and `HookMiner.find(deployer, ...)` are the same. This will be `address(this)`. If using `vm.prank`, the deployer will be the pranking address
-   - In **forge script**: the deployer must be the CREATE2 Proxy: `0x4e59b44847b379578588920cA78FbF26c0B4956C`
-     - If anvil does not have the CREATE2 deployer, your foundry may be out of date. You can update it with `foundryup`
-
-</details>
-
-### Additional Resources
-
-- [Uniswap v4 docs](https://docs.uniswap.org/contracts/v4/overview)
-- [v4-periphery](https://github.com/uniswap/v4-periphery)
-- [v4-core](https://github.com/uniswap/v4-core)
-- [v4-by-example](https://v4-by-example.org)
+MIT

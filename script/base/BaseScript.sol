@@ -67,13 +67,7 @@ contract BaseScript is Script, Deployers {
         }
     }
 
-    function getDeployer() internal returns (address) {
-        address[] memory wallets = vm.getWallets();
-
-        if (wallets.length > 0) {
-            return wallets[0];
-        } else {
-            return msg.sender;
-        }
+    function getDeployer() internal view returns (address) {
+        return msg.sender;
     }
 }

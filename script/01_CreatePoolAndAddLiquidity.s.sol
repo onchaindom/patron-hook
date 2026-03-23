@@ -5,9 +5,12 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {CurrencyLibrary, Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {LiquidityAmounts} from "@uniswap/v4-core/test/utils/LiquidityAmounts.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
+import {LPFeeLibrary} from "@uniswap/v4-core/src/libraries/LPFeeLibrary.sol";
 
 import {BaseScript} from "./base/BaseScript.sol";
 import {LiquidityHelpers} from "./base/LiquidityHelpers.sol";
+
+import {PatronHook} from "../src/PatronHook.sol";
 
 contract CreatePoolAndAddLiquidityScript is BaseScript, LiquidityHelpers {
     using CurrencyLibrary for Currency;
@@ -16,7 +19,7 @@ contract CreatePoolAndAddLiquidityScript is BaseScript, LiquidityHelpers {
     // --- Configure These ---
     /////////////////////////////////////
 
-    uint24 lpFee = 3000; // 0.30%
+    uint24 lpFee = LPFeeLibrary.DYNAMIC_FEE_FLAG; // Dynamic fee for PatronHook
     int24 tickSpacing = 60;
     uint160 startingPrice = 2 ** 96; // Starting price, sqrtPriceX96; floor(sqrt(1) * 2^96)
 
@@ -27,9 +30,14 @@ contract CreatePoolAndAddLiquidityScript is BaseScript, LiquidityHelpers {
     // range of the position, must be a multiple of tickSpacing
     int24 tickLower;
     int24 tickUpper;
+
+    // --- patron fee configuration --- //
+    uint24 patronFee = 3000; // 0.30%
     /////////////////////////////////////
 
     function run() external {
+        address beneficiaryAddress = vm.envAddress("BENEFICIARY_ADDRESS");
+
         PoolKey memory poolKey = PoolKey({
             currency0: currency0,
             currency1: currency1,
@@ -38,7 +46,7 @@ contract CreatePoolAndAddLiquidityScript is BaseScript, LiquidityHelpers {
             hooks: hookContract
         });
 
-        bytes memory hookData = new bytes(0);
+        bytes memory hookData = abi.encode(deployerAddress);
 
         int24 currentTick = TickMath.getTickAtSqrtPrice(startingPrice);
 
@@ -77,6 +85,10 @@ contract CreatePoolAndAddLiquidityScript is BaseScript, LiquidityHelpers {
         uint256 valueToPass = currency0.isAddressZero() ? amount0Max : 0;
 
         vm.startBroadcast();
+
+        // Register pool with PatronHook before initialization
+        PatronHook(address(hookContract)).registerPool(poolKey, beneficiaryAddress, patronFee);
+
         tokenApprovals();
 
         // Multicall to atomically create pool & add liquidity

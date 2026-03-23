@@ -14,3 +14,9 @@ docs/
 .env
 
 node_modules/
+
+# Claude Code
+.claude/
+
+# Foundry lock
+foundry.lock
